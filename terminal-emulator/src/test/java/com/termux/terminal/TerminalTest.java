@@ -65,6 +65,19 @@ public class TerminalTest extends TerminalTestCase {
 		assertEquals("\033[<0;10;10m", mOutput.getOutputAndClear());
 	}
 
+	public void testMouseWheelInAnyEventMode() {
+		withTerminalSized(10, 10).enterString("\033[?1049h\033[?1003;1006h");
+		assertTrue(mTerminal.isMouseTrackingActive());
+		mTerminal.sendMouseEvent(TerminalEmulator.MOUSE_WHEELUP_BUTTON, 3, 4, true);
+		mTerminal.sendMouseEvent(TerminalEmulator.MOUSE_WHEELDOWN_BUTTON, 3, 4, true);
+		assertEquals("\033[<64;3;4M\033[<65;3;4M", mOutput.getOutputAndClear());
+
+		enterString("\033[?1002h\033[?1002l");
+		assertFalse(mTerminal.isMouseTrackingActive());
+		enterString("\033[?1003h\033[?1003l");
+		assertFalse(mTerminal.isMouseTrackingActive());
+	}
+
 	public void testNormalization() throws UnsupportedEncodingException {
 		// int lowerCaseN = 0x006E;
 		// int combiningTilde = 0x0303;

@@ -198,14 +198,9 @@ public final class TerminalRenderer {
         float right = left + runWidthColumns * mFontWidth;
 
         mes = mes / mFontWidth;
-        boolean savedMatrix = false;
-        if (Math.abs(mes - runWidthColumns) > 0.01) {
-            canvas.save();
-            canvas.scale(runWidthColumns / mes, 1.f);
-            left *= mes / runWidthColumns;
-            right *= mes / runWidthColumns;
-            savedMatrix = true;
-        }
+        final boolean shrinkToFit = mes > runWidthColumns + 0.01f;
+        final boolean stretchSingleColumn = runWidthColumns == 1 && mes < runWidthColumns - 0.01f;
+        final boolean scaleHorizontally = (shrinkToFit || stretchSingleColumn) && mes > 0.f;
 
         if (backColor != palette[TextStyle.COLOR_INDEX_BACKGROUND]) {
             // Only draw non-default background.
@@ -240,11 +235,22 @@ public final class TerminalRenderer {
             mTextPaint.setStrikeThruText(strikeThrough);
             mTextPaint.setColor(foreColor);
 
-            // The text alignment is the default Paint.Align.LEFT.
-            canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars, left, y - mFontLineSpacingAndAscent, false, mTextPaint);
+            // Double-width glyphs (CJK, fullwidth punctuation, wide emoji) are
+            // typically 1.0em square while two monospace columns span ~1.2em.
+            // Stretching them horizontally makes CJK look flat/squished; draw
+            // them at natural 1:1 aspect ratio centered in their 2-column cell.
+            if (scaleHorizontally) {
+                canvas.save();
+                canvas.scale(runWidthColumns / mes, 1.f);
+                canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars, left * (mes / runWidthColumns), y - mFontLineSpacingAndAscent, false, mTextPaint);
+                canvas.restore();
+            } else {
+                float textLeft = (runWidthColumns >= 2 && mes < runWidthColumns - 0.01f)
+                    ? left + (runWidthColumns - mes) * mFontWidth * 0.5f
+                    : left;
+                canvas.drawTextRun(text, startCharIndex, runWidthChars, startCharIndex, runWidthChars, textLeft, y - mFontLineSpacingAndAscent, false, mTextPaint);
+            }
         }
-
-        if (savedMatrix) canvas.restore();
     }
 
     public float getFontWidth() {
